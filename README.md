@@ -38,7 +38,7 @@ How to read this:
 - **Lost is always 0.** A claim is committed with synchronous replication before anything is sent, so it survives the loss of the primary.
 - **Repeat sends come only from the killed worker.** They are the pushes it had sent but not yet recorded. They are bounded by the batch size and re-sent with the same collapse key, so APNs and FCM show the device one notification. With a batch size of 1 there were none.
 - **The primary failover itself caused no repeats.** A worker that loses the database after sending keeps the acknowledgement in memory and writes it once it reconnects. It does not send again.
-- **The write gap has no failure-detection time in it.** The drill promotes the standby at once. An operator such as CloudNativePG adds its own detection time on top. The Kubernetes drill below measures that.
+- **The write gap has no failure-detection time in it.** The drill promotes the standby at once. An operator such as CloudNativePG adds its own detection time on top.
 
 ## How duplicates are prevented
 
@@ -55,14 +55,14 @@ Workers connect with every node in the connection string and `target_session_att
 
 ## The same drill on Kubernetes
 
-`drill/kind_drill.sh` builds a local cluster with three workers labelled as three zones, installs CloudNativePG, and runs the same two kills against a three-instance cluster with one synchronous replica.
+`drill/kind_drill.sh` is the same two kills against CloudNativePG on a local cluster: three workers labelled as three zones, a three-instance database with one synchronous replica, and PgBouncer in front.
 
 ```
-make kind-drill     # needs docker, kind, kubectl
+make kind-drill     # needs docker, kind, kubectl and about 15 GB of free disk
 make kind-down
 ```
 
-The manifests in `k8s/` are checked against the Kubernetes and CloudNativePG 1.24.1 schemas.
+The manifests in `k8s/` are checked in CI against the Kubernetes and CloudNativePG 1.24.1 schemas. The results table above is from the PostgreSQL drill; results from this one are not published here yet.
 
 ## Terraform
 

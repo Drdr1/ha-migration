@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The Kubernetes version of the drill, on a local three-zone kind cluster.
-# Needs: docker, kind, kubectl. Takes about five minutes.
+# Needs: docker, kind, kubectl, and about 15 GB of free disk.
+# Takes about five minutes.
 #
 #   ./drill/kind_drill.sh          run the drill
 #   ./drill/kind_drill.sh down     delete the cluster
@@ -9,6 +10,9 @@ set -euo pipefail
 CLUSTER=ha-lab
 CNPG_VERSION=${CNPG_VERSION:-1.24.1}
 CNPG_BRANCH=release-${CNPG_VERSION%.*}
+# Pinned: operator 1.24 supports Kubernetes up to 1.31. Without a pin, kind
+# uses its newest node image and the operator fails to start.
+NODE_IMAGE=${NODE_IMAGE:-kindest/node:v1.31.0}
 NS=app
 cd "$(dirname "$0")/.."
 
@@ -25,7 +29,7 @@ sends() { sink_stats | python3 -c "import json,sys; print(json.load(sys.stdin)['
 wait_sends() { until [[ "$(sends)" -ge "$1" ]]; do sleep 1; done; }
 
 echo "== cluster: one control plane, three workers in three zones"
-kind get clusters | grep -qx "$CLUSTER" || kind create cluster --name "$CLUSTER" --config k8s/local/kind-config.yaml
+kind get clusters | grep -qx "$CLUSTER" || kind create cluster --name "$CLUSTER" --image "$NODE_IMAGE" --config k8s/local/kind-config.yaml
 
 echo "== CloudNativePG operator $CNPG_VERSION"
 kubectl apply --server-side -f \
