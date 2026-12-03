@@ -1,0 +1,19 @@
+# PgBouncer in front of the primary. Applications connect to pg-pooler-rw
+# and never need to know which instance is the primary.
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: pg-pooler-rw
+  namespace: app
+spec:
+  cluster:
+    name: pg
+  instances: 2
+  type: rw
+  pgbouncer:
+    # Transaction pooling is safe for the push worker: every claim and
+    # every acknowledgement is a single statement.
+    poolMode: transaction
+    parameters:
+      max_client_conn: "500"
+      default_pool_size: "20"

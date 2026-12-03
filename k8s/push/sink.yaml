@@ -1,0 +1,41 @@
+# Mock push provider. In production this is APNs and FCM.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: push-sink
+  namespace: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: push-sink
+  template:
+    metadata:
+      labels:
+        app: push-sink
+    spec:
+      containers:
+        - name: sink
+          image: push-worker:lab
+          imagePullPolicy: IfNotPresent
+          command: ["python", "sink.py"]
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: push-sink
+  namespace: app
+spec:
+  selector:
+    app: push-sink
+  ports:
+    - port: 80
+      targetPort: 8080

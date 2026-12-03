@@ -1,0 +1,43 @@
+# Creates the queue table and loads the notifications for the drill.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed
+  namespace: app
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: seed
+          image: push-worker:lab
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - -c
+            - |
+              import os, psycopg
+              n = int(os.environ["NOTIFICATIONS"])
+              with psycopg.connect("", autocommit=True) as c:
+                  c.execute(open("schema.sql").read())
+                  c.execute("INSERT INTO notifications (device_id) "
+                            "SELECT 'device-' || g FROM generate_series(1, %s) g", (n,))
+              print("seeded", n)
+          env:
+            - name: NOTIFICATIONS
+              value: "20000"
+            - name: PGHOST
+              value: pg-rw.app.svc
+            - name: PGDATABASE
+              value: app
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: pg-app
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pg-app
+                  key: password

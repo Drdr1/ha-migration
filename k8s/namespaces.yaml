@@ -1,0 +1,6 @@
+# The database and its clients share one namespace so the workloads can read
+# the credentials secret that CloudNativePG creates (pg-app).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app

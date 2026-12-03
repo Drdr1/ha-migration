@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: push-worker
+  namespace: app
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: push-worker
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  template:
+    metadata:
+      labels:
+        app: push-worker
+    spec:
+      # One replica per zone, so losing a node or a zone leaves two running.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: push-worker
+      # On SIGTERM the worker stops claiming and records what it already sent.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: worker
+          image: push-worker:lab
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGHOST
+              value: pg-pooler-rw.app.svc
+            - name: PGDATABASE
+              value: app
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: pg-app
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pg-app
+                  key: password
+            - name: SINK_URL
+              value: http://push-sink.app.svc
+            - name: LEASE_SECONDS
+              value: "10"
+            - name: SEND_DELAY_MS
+              value: "2"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: push-worker
+  namespace: app
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: push-worker

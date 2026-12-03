@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive terraform
+      - working-directory: terraform/envs/example
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Kubernetes manifests
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          ./kubeconform -strict -ignore-missing-schemas -summary k8s/namespaces.yaml k8s/postgres k8s/push k8s/local/seed-job.yaml
+
+  failover-drill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r push-worker/requirements.txt
+      - name: Install PostgreSQL server binaries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql
+          sudo systemctl stop postgresql
+      - name: Kill a worker, kill the primary, check nothing is lost
+        run: python drill/pg_failover_drill.py
